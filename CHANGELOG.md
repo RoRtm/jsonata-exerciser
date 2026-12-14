@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+- Add a sortable, filterable table view for array-of-object results, with raw JSON toggle, copy actions and CSV export.
+
 ## 1.10.0
 
 - **Removed the `@jsonata` chat participant** (`/write`, `/explain`, `/fix`). VS Code deprecated chat participants and the Copilot harness does not support them (the Local harness, which still does, is being retired by February 2027). Everything it did remains available: the language model tools (`#jsonataEvaluate`, `#jsonataInspect`, `#jsonataRunTests`, `#jsonataExerciserState`, `#jsonataExerciserUpdate`, ...) are called by the Copilot agent itself, and the MCP server serves Claude and other clients.

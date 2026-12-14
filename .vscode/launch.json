@@ -8,6 +8,15 @@
       "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
       "outFiles": ["${workspaceFolder}/dist/**/*.js"],
       "preLaunchTask": "npm: build"
+    },
+    {
+      "name": "Package VSIX (current version)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/@vscode/vsce/vsce",
+      "args": ["package", "--no-dependencies"],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
     }
   ]
 }

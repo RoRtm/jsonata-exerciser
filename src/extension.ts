@@ -10,6 +10,7 @@ import { Inspector } from './inspect';
 import { Profiler } from './profiler';
 import { Navigator } from './navigate';
 import { TestManager } from './testing';
+import { ResultVisualizer } from './result-visualizer';
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const memfs = new MemFs();
@@ -20,6 +21,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
   const profiler = new Profiler(session);
   const navigator = new Navigator(session);
   const tests = new TestManager(ctx, session);
+  const resultVisualizer = new ResultVisualizer(session);
 
   // Scratch files vanish with the process; restored editor tabs get the last saved content instead of an error.
   memfs.fallback = (uri) => {
@@ -55,6 +57,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     profiler,
     navigator,
     tests,
+    resultVisualizer,
     ...registerProviders(session),
     ...registerAi(ctx, session)
   );
@@ -133,6 +136,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
 
   reg('jsonataExerciser.format', () => vscode.commands.executeCommand('editor.action.formatDocument'));
   reg('jsonataExerciser.copyResult', () => session.copyResult());
+  reg('jsonataExerciser.visualizeResult', () => resultVisualizer.show());
 
   const openUrl = (url: string) => vscode.env.openExternal(vscode.Uri.parse(url));
 

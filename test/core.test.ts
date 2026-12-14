@@ -13,6 +13,7 @@ import { findTestFiles, runTestFile } from '../src/core/testfiles';
 import * as os from 'node:os';
 import * as fsp from 'node:fs/promises';
 import { jsonNodeAt, toJsonataPath, matchResult, probeAllParts } from '../src/core/navigate';
+import { resultTableFromJson, resultTableToCsv } from '../src/core/resulttable';
 
 const workerPath = path.join(__dirname, '..', 'dist', 'worker.js');
 const ev = new Evaluator({ workerPath });
@@ -575,6 +576,17 @@ describe('generated test files', () => {
 
 
 describe('package.json contributions', () => {
+  test('result visualizer is available from the result editor title bar', async () => {
+    const pkg = JSON.parse(await fsp.readFile(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    assert.ok(pkg.contributes.commands.some((command: { command: string }) => command.command === 'jsonataExerciser.visualizeResult'));
+    assert.ok(
+      pkg.contributes.menus['editor/title'].some(
+        (item: { command: string; when: string }) =>
+          item.command === 'jsonataExerciser.visualizeResult' && item.when === 'resourceScheme == jsonata-result'
+      )
+    );
+  });
+
   test('when-clauses only use operators VS Code understands', async () => {
     const pkg = JSON.parse(await fsp.readFile(path.join(__dirname, '..', 'package.json'), 'utf8'));
     const whens: string[] = [];
@@ -585,5 +597,29 @@ describe('package.json contributions', () => {
       assert.ok(!/!~/.test(w), `"!~" is not a when-clause operator: ${w}`); // negate a regex with a lookahead instead
       assert.ok(!/(^|[^=!<>])=([^=~]|$)/.test(w.replace(/\/.*?\//g, '')), `use == instead of = in: ${w}`);
     }
+  });
+});
+
+describe('result table', () => {
+  test('unions columns in first-seen order and preserves nested values', () => {
+    const table = resultTableFromJson('[{"name":"Ada","score":9},{"score":10,"details":{"active":true}}]');
+    assert.deepEqual(table, {
+      columns: ['name', 'score', 'details'],
+      rows: [['Ada', 9, ''], ['', 10, { active: true }]]
+    });
+  });
+
+  test('rejects results that are not arrays of objects', () => {
+    assert.equal(resultTableFromJson('{"name":"Ada"}'), undefined);
+    assert.equal(resultTableFromJson('[{"name":"Ada"},null]'), undefined);
+    assert.deepEqual(resultTableFromJson('[]'), { columns: [], rows: [] });
+  });
+
+  test('exports escaped CSV and guards spreadsheet formulas', () => {
+    const table = resultTableFromJson('[{"name":"Ada, \\"A\\"","formula":"=1+1","nested":{"x":2}}]')!;
+    assert.equal(
+      resultTableToCsv(table),
+      '"name","formula","nested"\r\n"Ada, ""A""","\'=1+1","{""x"":2}"'
+    );
   });
 });
