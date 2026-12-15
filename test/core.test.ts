@@ -393,6 +393,13 @@ describe('navigation between data and expression', () => {
     assert.deepEqual(n.path, ['orders', 0, 'items']);
   });
 
+  test('keyed array node can be extracted for table visualization', () => {
+    const nested = '{ "x": [ { "Year": 2011, "Month": 12 } ] }';
+    const n = jsonNodeAt(nested, nested.indexOf('"x"') + 2)!;
+    assert.deepEqual(n.path, ['x']);
+    assert.equal(nested.slice(n.start, n.end), '[ { "Year": 2011, "Month": 12 } ]');
+  });
+
   test('result value maps back to the part that produced it', async () => {
     const expression = '{ "total": $sum(orders.items.price), "ids": orders.id }';
     const input = json;
@@ -532,36 +539,37 @@ describe('test cases', () => {
 
 
 describe('generated test files', () => {
-  test('a working transformation becomes the first case, with a help header', async () => {
+  test('a working transformation becomes the first case in valid JSON', async () => {
     const c = caseFromResult({ name: 'current input', input: { a: 1 }, result: { status: 'ok', text: '2' } });
-    const text = testFileWithResult('add.jsonata', { ...c, expected: 2 });
-    assert.match(text, /^\/\/ Test cases for add\.jsonata/);
+    const text = testFileWithResult({ ...c, expected: 2 });
+    assert.deepEqual(JSON.parse(text), { cases: [c] });
     const parsed = parseTestFile(text);
     assert.equal(parsed.problems.length, 0);
     const out = await runCases(ev, 'a + 1', parsed.cases);
     assert.equal(out[0].status, 'pass');
   });
 
-  test('an empty or failing transformation gets the structure as comments and a failing placeholder', async () => {
+  test('an empty or failing transformation gets a valid JSON placeholder', async () => {
     const input = { orders: [{ id: 'A', total: 5 }, { id: 'B', total: 7 }] };
-    const text = testFileSkeleton({ exprName: 'x.jsonata', reason: 'the expression returns nothing for the current input', input });
-    assert.match(text, /Structure of the current input/);
-    assert.match(text, /\/\/\s+orders/);
-    assert.match(text, /TODO/);
+    const text = testFileSkeleton({ reason: 'the expression returns nothing for the current input', input });
+    const raw = JSON.parse(text);
+    assert.match(raw.cases[0].description, /Replace the null expectation/);
     const parsed = parseTestFile(text);
     assert.equal(parsed.cases.length, 1);
     assert.deepEqual(parsed.cases[0].input, input);
     const out = await runCases(ev, 'nothing', parsed.cases);
     assert.equal(out[0].status, 'fail'); // placeholder null vs. no result: to be filled in
-    const file = testFileSkeleton({ exprName: 'x.jsonata', reason: 'r', inputFile: './in.json', input });
+    const file = testFileSkeleton({ reason: 'r', inputFile: './in.json', input });
+    assert.equal(JSON.parse(file).cases[0].inputFile, './in.json');
     assert.equal(parseTestFile(file).cases[0].inputFile, './in.json');
     assert.equal(parseTestFile(file).cases[0].input, undefined);
+    assert.equal(JSON.parse(testFileSkeleton({ reason: 'r', input: null })).cases[0].input, null);
   });
 
   test('appending a case keeps comments and formatting', () => {
-    const base = testFileWithResult('x.jsonata', { name: 'one', input: { a: 1 }, expected: 2 });
+    const base = testFileWithResult({ name: 'one', input: { a: 1 }, expected: 2 });
     const next = appendCaseText(base, { name: 'two', input: { a: 2 }, expected: 3 });
-    assert.ok(next.startsWith(base.slice(0, base.indexOf('{\n  "cases"'))), 'header comments kept');
+    assert.equal(JSON.parse(next).cases.length, 2);
     assert.equal(parseTestFile(next).cases.length, 2);
     const empty = appendCaseText('// c\n{ "cases": [] }', { name: 'n', expected: 1 });
     assert.equal(parseTestFile(empty).cases.length, 1);
@@ -579,12 +587,17 @@ describe('package.json contributions', () => {
   test('result visualizer is available from the result editor title bar', async () => {
     const pkg = JSON.parse(await fsp.readFile(path.join(__dirname, '..', 'package.json'), 'utf8'));
     assert.ok(pkg.contributes.commands.some((command: { command: string }) => command.command === 'jsonataExerciser.visualizeResult'));
-    assert.ok(
-      pkg.contributes.menus['editor/title'].some(
-        (item: { command: string; when: string }) =>
-          item.command === 'jsonataExerciser.visualizeResult' && item.when === 'resourceScheme == jsonata-result'
-      )
+    assert.ok(pkg.contributes.commands.some((command: { command: string }) => command.command === 'jsonataExerciser.openValueInTable'));
+    const visualizerMenus = pkg.contributes.menus['editor/title'].filter(
+      (item: { command: string }) => item.command === 'jsonataExerciser.visualizeResult'
     );
+    assert.ok(visualizerMenus.some((item: { when: string }) => item.when.includes('jsonata-result')));
+    assert.ok(visualizerMenus.some((item: { when: string }) => item.when.includes('resourceLangId == json')));
+    assert.ok(visualizerMenus.some((item: { when: string }) => item.when.includes('resourceLangId == jsonc')));
+    const valueMenu = pkg.contributes.menus['editor/context'].find(
+      (item: { command: string }) => item.command === 'jsonataExerciser.openValueInTable'
+    );
+    assert.equal(valueMenu?.when, '(resourceLangId == json || resourceLangId == jsonc) && editorTextFocus');
   });
 
   test('when-clauses only use operators VS Code understands', async () => {
@@ -613,6 +626,16 @@ describe('result table', () => {
     assert.equal(resultTableFromJson('{"name":"Ada"}'), undefined);
     assert.equal(resultTableFromJson('[{"name":"Ada"},null]'), undefined);
     assert.deepEqual(resultTableFromJson('[]'), { columns: [], rows: [] });
+  });
+
+  test('accepts arrays of objects in JSONC files', () => {
+    assert.deepEqual(
+      resultTableFromJson('// first row\n[{ "name": "Ada" /* active */ }, { "name": "Grace" }]'),
+      {
+        columns: ['name'],
+        rows: [['Ada'], ['Grace']]
+      }
+    );
   });
 
   test('exports escaped CSV and guards spreadsheet formulas', () => {

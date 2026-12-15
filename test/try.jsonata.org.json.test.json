@@ -1,0 +1,10 @@
+{
+  "description": "These test cases were only kept in memory and are gone after a restart. Use the test button above the expression to create them again.",
+  "cases": [
+    {
+      "name": "case 1",
+      "inputFile": "./try.jsonata.org.json.json",
+      "expected": 336.36
+    }
+  ]
+}

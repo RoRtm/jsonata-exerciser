@@ -1,3 +1,5 @@
+import { stripComments } from './testing';
+
 export interface ResultTableData {
   columns: string[];
   rows: unknown[][];
@@ -5,7 +7,7 @@ export interface ResultTableData {
 
 /** Returns a table shape only for arrays whose items are all JSON objects. */
 export function resultTableFromJson(text: string): ResultTableData | undefined {
-  const value: unknown = JSON.parse(text);
+  const value: unknown = JSON.parse(stripComments(text));
   if (!Array.isArray(value) || value.some((row) => row === null || typeof row !== 'object' || Array.isArray(row))) {
     return undefined;
   }

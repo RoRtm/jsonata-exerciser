@@ -6,8 +6,6 @@
 Write, test, debug and profile [JSONata](https://jsonata.org) without leaving VS Code.<br>
 Local evaluation. No API calls. No telemetry.
 
-**[Install from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ro-rtm.jsonata-exerciser)**
-
 [![Version](https://img.shields.io/visual-studio-marketplace/v/ro-rtm.jsonata-exerciser?label=marketplace)](https://marketplace.visualstudio.com/items?itemName=ro-rtm.jsonata-exerciser)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Runs locally](https://img.shields.io/badge/runs-100%25%20locally-blue)
@@ -31,16 +29,10 @@ Turn JSON into useful output with a three-pane playground inspired by [try.jsona
 | **AI that checks its work** | Copilot and Claude can write expressions, evaluate them locally and run your test cases. |
 | **Safe and private** | The playground runs locally with the official JSONata engine. No API calls or telemetry; AI assistance is optional. |
 
-## Install and get started
+## Get started
 
-Requires **VS Code 1.101 or newer**. No account or service is needed for the playground.
-
-1. [Install JSONata Exerciser](https://marketplace.visualstudio.com/items?itemName=ro-rtm.jsonata-exerciser), or run:
-   ```sh
-   code --install-extension ro-rtm.jsonata-exerciser
-   ```
-2. Open a `.json` or `.jsonc` file, right-click and choose **Open in JSONata Exerciser**.
-3. Write an expression in the expression pane. The result updates as you type.
+1. Open a `.json` or `.jsonc` file, right-click and choose **Open in JSONata Exerciser**.
+2. Write an expression in the expression pane. The result updates as you type.
 
 Starting from scratch? Run **JSONata: Open Exerciser** from the Command Palette.
 
@@ -56,6 +48,22 @@ Keep input, expression and result side by side. Syntax and runtime errors appear
 * Link an expression to its input with **Bind Input JSON to Expression File...**. An optional `/* input: ./samples/order.json */` header keeps the link with the file in git.
 * Scratch input and expressions survive a restart. Press `Ctrl+S` to save them as real files; your existing files are never auto-saved.
 * Restore a closed pane with **Evaluate Now** (`Ctrl+Alt+Enter`) or the title-bar buttons.
+
+### Write with data-aware editor support
+
+| Feature | Details |
+| --- | --- |
+| IntelliSense | Function signatures, hover docs, variables, path-aware field names and filter values from your input JSON. |
+| Validation | Syntax and runtime errors from the official engine, plus warnings for unknown functions. |
+| Safe formatting | `Shift+Alt+F` formats with Prettier and the [Stedi plugin](https://github.com/Stedi/prettier-plugin-jsonata). Output is applied only if its AST is unchanged. |
+| Snippets | Shortcuts for `map`, `filter`, `reduce`, grouping, functions and more. |
+| Function help | `Shift+F1` opens documentation for the function at the cursor. Browser links open only on request. |
+
+![Field-name completions for autoClosingPairs showing close, notIn and open from the input JSON](images/intelli-sense.png)
+
+Typing `orders[id=` suggests values that actually occur in your data:
+
+![Value suggestions O-1 to O-5 offered while typing a JSONata filter on id](images/value-suggestion.png)
 
 ### Inspect values, not just the final result
 
@@ -79,7 +87,7 @@ Save input and expected output beside the expression in `name.test.json`. Live r
 
 ![Four columns: input JSON, expression with test CodeLens, result, and the test file with an inline failure and an expected-versus-actual diff](images/jsonata-testing.png)
 
-* The **checklist button** opens test cases beside the Exerciser. A working result becomes the first case; otherwise, a commented skeleton helps you start.
+* The **checklist button** opens test cases beside the Exerciser. A working result becomes the first case; otherwise, a skeleton with a placeholder expectation helps you start. Generated test files are valid JSON.
 * **Add Current Input and Result as Test Case** saves a snapshot as an expectation.
 * Failed cases show expected-versus-actual diffs. Test files support comments, file-based inputs, expected errors and numeric tolerance.
 
@@ -99,7 +107,7 @@ Save input and expected output beside the expression in `name.test.json`. Live r
 
 Each case takes `input` or `inputFile` and one of `expected`, `expectUndefined` or `expectError` (`true` or an error code). Optional `tolerance` and `description` fields are supported.
 
-For scratch expressions opened from a JSON file, the test file is named after the input and stays in memory until you save it. An unfinished case skeleton fails until you replace its expectation.
+For scratch expressions opened from a JSON file, the test file is named after the input and stays in memory until you save it. Replace the skeleton's placeholder expectation with the expected result.
 
 Run **JSONata: Copy CI Test Command** for the installed runner's exact path:
 
@@ -121,27 +129,12 @@ Click the **gauge icon** in a `.jsonata` editor to profile your expression, usin
 * Suggestions flag common patterns such as repeated lookups, sorting in loops and `$append` inside `$reduce`.
 * Scale arrays by **10 / 100 / 1000** to explore growth. Timings are estimates for comparison, not exact benchmarks.
 
-### Write with data-aware editor support
-
-| Feature | Details |
-| --- | --- |
-| IntelliSense | Function signatures, hover docs, variables, path-aware field names and filter values from your input JSON. |
-| Validation | Syntax and runtime errors from the official engine, plus warnings for unknown functions. |
-| Safe formatting | `Shift+Alt+F` formats with Prettier and the [Stedi plugin](https://github.com/Stedi/prettier-plugin-jsonata). Output is applied only if its AST is unchanged. |
-| Snippets | Shortcuts for `map`, `filter`, `reduce`, grouping, functions and more. |
-| Function help | `Shift+F1` opens documentation for the function at the cursor. Browser links open only on request. |
-
-![Field-name completions for autoClosingPairs showing close, notIn and open from the input JSON](images/intelli-sense.png)
-
-Typing `orders[id=` suggests values that actually occur in your data:
-
-![Value suggestions O-1 to O-5 offered while typing a JSONata filter on id](images/value-suggestion.png)
-
 ## Demos and result table
 
 Explore built-in examples with **Open Exerciser with Demo...**; export their inputs, expressions and test cases with **Export Demo with Test Cases to Folder...**.
 
 For array-of-object results, the result pane's **table button** opens sorting, filtering, raw JSON and CSV copy/export.
+To view a nested array, right-click its key in the result or a JSON editor and choose **Open Value in Table**.
 
 ![Sortable JSONata result table with raw JSON toggle, filtering and CSV export](images/display-table.png)
 

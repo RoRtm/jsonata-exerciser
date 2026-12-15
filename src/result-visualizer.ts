@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { resultTableFromJson, resultTableToCsv, type ResultTableData } from './core/resulttable';
+import { scanJson, type PathSegment } from './core/navigate';
 import type { SessionManager } from './session';
 
 type VisualizerData =
@@ -10,13 +11,27 @@ type VisualizerData =
 export class ResultVisualizer implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private readonly evaluationListener: vscode.Disposable;
+  private readonly documentListener: vscode.Disposable;
   private current?: VisualizerData;
+  private documentText?: string;
+  private documentUri?: vscode.Uri;
+  private documentPath?: PathSegment[];
 
   constructor(private readonly session: SessionManager) {
     this.evaluationListener = session.onDidEvaluate(() => this.refresh());
+    this.documentListener = vscode.workspace.onDidChangeTextDocument((event) => {
+      if (this.documentUri?.toString() === event.document.uri.toString()) {
+        const text = event.document.getText();
+        this.documentText = this.valueTextAtPath(text);
+        this.refresh();
+      }
+    });
   }
 
-  show(): void {
+  show(documentText?: string, documentUri?: vscode.Uri, documentPath?: PathSegment[]): void {
+    this.documentText = documentText;
+    this.documentUri = documentUri;
+    this.documentPath = documentPath;
     if (!this.panel) {
       this.panel = vscode.window.createWebviewPanel(
         'jsonataResultVisualizer',
@@ -43,7 +58,18 @@ export class ResultVisualizer implements vscode.Disposable {
 
   private refresh(): void {
     if (!this.panel) return;
-    const result = this.session.last;
+    const document = this.documentUri
+      ? vscode.workspace.textDocuments.find((candidate) => candidate.uri.toString() === this.documentUri?.toString())
+      : undefined;
+    const fullDocumentText = document?.getText();
+    const documentText = fullDocumentText === undefined
+      ? this.documentText
+      : this.documentPath
+        ? this.valueTextAtPath(fullDocumentText) ?? ''
+        : fullDocumentText;
+    const result = documentText === undefined
+      ? this.session.last
+      : { status: 'ok', text: documentText };
     if (result?.status !== 'ok') {
       this.current = {
         available: false,
@@ -56,7 +82,9 @@ export class ResultVisualizer implements vscode.Disposable {
           ? { available: true, table, json: result.text }
           : {
               available: false,
-              message: 'This result is not an array of objects. The view updates when the expression returns one.'
+              message: this.documentUri
+                ? 'This value is not an array of objects. To open a nested array, right-click its key in the JSON editor and choose JSONata: Open Value in Table.'
+                : 'This result is not an array of objects. The view updates when the expression returns one. To open a nested array, right-click its key in the result and choose JSONata: Open Value in Table.'
             };
       } catch (error) {
         if (!(error instanceof SyntaxError)) throw error;
@@ -67,6 +95,15 @@ export class ResultVisualizer implements vscode.Disposable {
       }
     }
     void this.panel.webview.postMessage({ type: 'data', data: this.current });
+  }
+
+  private valueTextAtPath(text: string): string | undefined {
+    if (!this.documentPath) return text;
+    const node = scanJson(text).find((candidate) =>
+      candidate.path.length === this.documentPath?.length &&
+      candidate.path.every((segment, index) => segment === this.documentPath?.[index])
+    );
+    return node ? text.slice(node.start, node.end) : undefined;
   }
 
   private async handleMessage(message: unknown): Promise<void> {
@@ -242,6 +279,7 @@ vscode.postMessage({type:'ready'});
 
   dispose(): void {
     this.evaluationListener.dispose();
+    this.documentListener.dispose();
     this.panel?.dispose();
   }
 }

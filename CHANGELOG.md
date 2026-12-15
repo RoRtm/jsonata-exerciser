@@ -3,6 +3,7 @@
 ## 1.11.0
 
 - Add a sortable, filterable table view for array-of-object results, with raw JSON toggle, copy actions and CSV export.
+- Visualize arrays of objects in JSON and JSONC files, or right-click a nested array's key in an editor or result pane and choose *Open Value in Table*.
 
 ## 1.10.0
 

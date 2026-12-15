@@ -11,6 +11,7 @@ import { Profiler } from './profiler';
 import { Navigator } from './navigate';
 import { TestManager } from './testing';
 import { ResultVisualizer } from './result-visualizer';
+import { jsonNodeAt } from './core/navigate';
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const memfs = new MemFs();
@@ -26,7 +27,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
   // Scratch files vanish with the process; restored editor tabs get the last saved content instead of an error.
   memfs.fallback = (uri) => {
     const saved = ctx.globalState.get<{ input?: string; expression?: string }>(STATE_KEY);
-    if (/\.test\.json$/.test(uri.path)) return '// These test cases were only kept in memory and are gone after a restart.\n// Use the test button above the expression to create them again.\n{ "cases": [] }\n';
+    if (/\.test\.json$/.test(uri.path)) return '{\n  "description": "These test cases were only kept in memory and are gone after a restart. Use the test button above the expression to create them again.",\n  "cases": []\n}\n';
     if (uri.path === '/input.json') return saved?.input ?? demoInputText(DEMOS[0]);
     if (uri.path === '/expression.jsonata') return saved?.expression ?? DEMOS[0].expression;
     return undefined;
@@ -136,7 +137,29 @@ export function activate(ctx: vscode.ExtensionContext): void {
 
   reg('jsonataExerciser.format', () => vscode.commands.executeCommand('editor.action.formatDocument'));
   reg('jsonataExerciser.copyResult', () => session.copyResult());
-  reg('jsonataExerciser.visualizeResult', () => resultVisualizer.show());
+  reg('jsonataExerciser.visualizeResult', () => {
+    const ed = vscode.window.activeTextEditor;
+    if (ed?.document.uri.scheme !== ResultContent.scheme &&
+        (ed?.document.languageId === 'json' || ed?.document.languageId === 'jsonc')) {
+      return resultVisualizer.show(ed.document.getText(), ed.document.uri);
+    }
+    return resultVisualizer.show();
+  });
+  reg('jsonataExerciser.openValueInTable', () => {
+    const ed = vscode.window.activeTextEditor;
+    if (!ed || (ed.document.languageId !== 'json' && ed.document.languageId !== 'jsonc')) {
+      void vscode.window.showInformationMessage('Place the cursor on a JSON key or value first.');
+      return;
+    }
+    const text = ed.document.getText();
+    const node = jsonNodeAt(text, ed.document.offsetAt(ed.selection.active));
+    if (!node) {
+      void vscode.window.showInformationMessage('No JSON value at the cursor.');
+      return;
+    }
+    const valueText = text.slice(node.start, node.end);
+    resultVisualizer.show(valueText, ed.document.uri, node.path);
+  });
 
   const openUrl = (url: string) => vscode.env.openExternal(vscode.Uri.parse(url));
 

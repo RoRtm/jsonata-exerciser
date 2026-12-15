@@ -18,7 +18,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Evaluator } from './evaluator';
 import { scanJson } from './navigate';
-import { describeStructure } from './schema';
 
 export interface TestCase {
   name: string;
@@ -303,54 +302,14 @@ export function appendCaseText(existing: string, c: TestCase): string {
   return existing.slice(0, last) + ',\n' + body + existing.slice(last);
 }
 
-const COMMENT_HELP = `// Each case has "input" (inline JSON) or "inputFile" (relative path) plus ONE of:
-//   "expected": <value>        the exact result
-//   "expectUndefined": true    the expression returns nothing
-//   "expectError": "T2002"     the expression fails with this error code (or true for any error)
-// Optional: "tolerance": 0.001 compares numbers with a tolerance, "description": "...".`;
-
 /** A new test file whose first case is the working transformation (current input and result). */
-export function testFileWithResult(exprName: string, first: TestCase): string {
-  return `// Test cases for ${exprName}. Run them from the CodeLens above the expression or the Testing view.
-${COMMENT_HELP}
-{
-  "cases": [
-${JSON.stringify(first, null, 2).split('\n').map((l) => '    ' + l).join('\n')}
-  ]
-}
-`;
+export function testFileWithResult(first: TestCase): string {
+  return appendCase(undefined, first);
 }
 
-/**
- * A new test file for an expression that does not produce a result yet: the structure of the
- * current input as comments, plus a case skeleton to fill in.
- */
-export function testFileSkeleton(args: { exprName: string; reason: string; input?: unknown; inputFile?: string; inputError?: string }): string {
-  const structure = args.input !== undefined ? describeStructure(args.input, { maxChars: 2500 }).split('\n') : [];
-  const lines: string[] = [
-    `// Test cases for ${args.exprName}.`,
-    `// No test was generated from a result because ${args.reason}.`,
-    COMMENT_HELP
-  ];
-  if (args.inputFile) lines.push('//', `// The first case uses the current input file (${args.inputFile}).`);
-  if (structure.length) lines.push('//', '// Structure of the current input:', ...structure.map((l) => (l ? `//   ${l}` : '//')));
-  if (args.inputError) lines.push('//', `// The current input could not be used: ${args.inputError}`);
-  const inputLine =
-    args.inputFile !== undefined
-      ? `      "inputFile": ${JSON.stringify(args.inputFile)},`
-      : args.input !== undefined
-        ? `      "input": ${JSON.stringify(args.input, null, 2).split('\n').map((l, i) => (i ? '      ' + l : l)).join('\n')},`
-        : '      "input": {},';
-  return `${lines.join('\n')}
-{
-  "cases": [
-    {
-      "name": "current input",
-${inputLine}
-      // TODO: replace null with the output you expect for this input. Until then this case fails on purpose.
-      "expected": null
-    }
-  ]
-}
-`;
+/** A new test file with a placeholder expectation when no result is available. */
+export function testFileSkeleton(args: { reason: string; input?: unknown; inputFile?: string; inputError?: string }): string {
+  const description = `No result was captured because ${args.reason}. Replace the null expectation with the expected output.${args.inputError ? ` The current input could not be used: ${args.inputError}` : ''}`;
+  const input = args.inputFile !== undefined ? { inputFile: args.inputFile } : { input: args.input === undefined ? {} : args.input };
+  return testFileWithResult({ name: 'current input', description, ...input, expected: null });
 }

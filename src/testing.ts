@@ -58,7 +58,6 @@ interface Target {
   real: boolean;
   /** Folder that `inputFile` paths are relative to when it is not the folder of the test file. */
   baseDir?: vscode.Uri;
-  exprName: string;
 }
 
 interface State {
@@ -161,17 +160,17 @@ export class TestManager implements vscode.Disposable, vscode.CodeLensProvider {
   private async targetFor(exprUri: vscode.Uri): Promise<Target | undefined> {
     if (exprUri.scheme === 'file' || exprUri.scheme === 'vscode-vfs') {
       const uri = exprUri.with({ path: testPathFor(exprUri.path) });
-      return { uri, exists: await exists(uri), real: true, exprName: path.basename(exprUri.path) };
+      return { uri, exists: await exists(uri), real: true };
     }
     if (exprUri.toString() !== this.session.exprUriDefault.toString() || !this.session.active) return undefined;
     const base = this.session.scratchBase();
     const folder = this.session.inputFolder();
     if (folder) {
       const real = vscode.Uri.joinPath(folder, `${base}.test.json`);
-      if (await exists(real)) return { uri: real, exists: true, real: true, baseDir: folder, exprName: `${base}.jsonata` };
+      if (await exists(real)) return { uri: real, exists: true, real: true, baseDir: folder };
     }
     const mem = vscode.Uri.parse(`jsonata-exerciser:/${base}.test.json`);
-    return { uri: mem, exists: await exists(mem), real: false, baseDir: folder, exprName: `${base}.jsonata` };
+    return { uri: mem, exists: await exists(mem), real: false, baseDir: folder };
   }
 
   /** Reference to the current input for a test case: relative `inputFile` for a real file, inline JSON otherwise. */
@@ -359,7 +358,7 @@ export class TestManager implements vscode.Disposable, vscode.CodeLensProvider {
     const newCase = caseFromResult({ name: name.trim(), input: ref.input, inputFile: ref.inputFile, result });
     let text: string;
     try {
-      text = existing ? appendCaseText(existing, newCase) : testFileWithResult(target.exprName, newCase);
+      text = existing ? appendCaseText(existing, newCase) : testFileWithResult(newCase);
     } catch (e: any) {
       void vscode.window.showWarningMessage(e.message);
       return;
@@ -375,8 +374,7 @@ export class TestManager implements vscode.Disposable, vscode.CodeLensProvider {
   /**
    * Opens the test cases of the Exerciser expression in a full-height column to the right of the
    * three panes. Creates the file first when it does not exist: the current input and result as
-   * first case when the transformation works, otherwise a commented skeleton with the structure of
-   * the input.
+   * first case when the transformation works, otherwise a skeleton with a placeholder expectation.
    */
   async openTests(): Promise<void> {
     const ed = vscode.window.activeTextEditor;
@@ -413,25 +411,15 @@ export class TestManager implements vscode.Disposable, vscode.CodeLensProvider {
 
   /**
    * Fills a new test file from the Exerciser state: the current input and result as the first case when
-   * the transformation works, otherwise a commented skeleton with the structure of the input. Scratch
+   * the transformation works, otherwise a skeleton with a placeholder expectation. Scratch
    * targets stay in memory. Returns false when it could not be written.
    */
   private async createTestFile(target: Target): Promise<boolean> {
     const result = (await this.session.evaluateNow()) ?? this.session.last;
     const ref = await this.inputRef(target);
-    let input = ref.input;
-    if (ref.inputFile && !ref.error) {
-      try {
-        const t = await this.session.getText(this.session.inputUri);
-        input = t.trim() ? JSON.parse(t) : undefined; // only used to describe the structure
-      } catch {
-        /* reported through ref.error */
-      }
-    }
-
     let text: string;
     if (result && result.status === 'ok' && !ref.error) {
-      text = testFileWithResult(target.exprName, caseFromResult({ name: 'current input', input: ref.inputFile ? undefined : ref.input, inputFile: ref.inputFile, result: { status: 'ok', text: result.text } }));
+      text = testFileWithResult(caseFromResult({ name: 'current input', input: ref.inputFile ? undefined : ref.input, inputFile: ref.inputFile, result: { status: 'ok', text: result.text } }));
     } else {
       const reason = !result
         ? 'the expression has not been evaluated yet'
@@ -442,7 +430,7 @@ export class TestManager implements vscode.Disposable, vscode.CodeLensProvider {
             : result.status === 'error'
               ? `the expression fails for the current input (${result.error.code ? result.error.code + ': ' : ''}${result.error.message})`
               : 'the expression produced no result';
-      text = testFileSkeleton({ exprName: target.exprName, reason, input, inputFile: ref.inputFile, inputError: ref.error });
+      text = testFileSkeleton({ reason, input: ref.input, inputFile: ref.inputFile, inputError: ref.error });
     }
     try {
       await this.writeTarget(target, text);

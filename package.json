@@ -151,6 +151,12 @@
         "icon": "$(table)"
       },
       {
+        "command": "jsonataExerciser.openValueInTable",
+        "title": "Open Value in Table",
+        "category": "JSONata",
+        "icon": "$(table)"
+      },
+      {
         "command": "jsonataExerciser.openHelp",
         "title": "Open Online Help...",
         "category": "JSONata",
@@ -296,7 +302,7 @@
       "editor/title": [
         {
           "command": "jsonataExerciser.visualizeResult",
-          "when": "resourceScheme == jsonata-result",
+          "when": "resourceScheme == jsonata-result || resourceScheme != jsonata-result && (resourceLangId == json || resourceLangId == jsonc)",
           "group": "navigation@0"
         },
         {
@@ -348,6 +354,11 @@
         }
       ],
       "editor/context": [
+        {
+          "command": "jsonataExerciser.openValueInTable",
+          "when": "(resourceLangId == json || resourceLangId == jsonc) && editorTextFocus",
+          "group": "navigation@49"
+        },
         {
           "command": "jsonataExerciser.openWith",
           "when": "resourceScheme != jsonata-result && (resourceLangId == json || resourceLangId == jsonc || resourceLangId == jsonata)",
